@@ -15,5 +15,6 @@ export enum siteRoutes {
   communities = "/communities",
   dhikrTypes = "/dhikr-types",
   notifications = "/notifications",
+  adhkar = "/adhkar",
   adminAccess = "/admin-access",
 }

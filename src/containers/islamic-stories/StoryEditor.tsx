@@ -1,3 +1,4 @@
+import SimilarStories from "./SimilarStories";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, ImageIcon, Plus } from "lucide-react";
 import Button from "@/components/ui/Button";
@@ -33,12 +34,17 @@ function BilingualFields({
   value,
   onChange,
   title,
+  storyId,
 }: {
   label: string;
   value: StoryText;
   onChange: (value: StoryText) => void;
   title?: boolean;
+  storyId?: number;
 }) {
+  const [activeLanguage, setActiveLanguage] = useState<keyof StoryText | null>(
+    null,
+  );
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {(["english", "arabic"] as const).map((language) => {
@@ -49,24 +55,28 @@ function BilingualFields({
           dir: language === "arabic" ? "rtl" : "ltr",
           className: inputClass,
           value: value[language],
+          onFocus: () => setActiveLanguage(language),
+          onBlur: () => setActiveLanguage(null),
           onChange: (
             event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
           ) => onChange({ ...value, [language]: event.target.value }),
         };
         return (
-          <label
-            className="space-y-1 text-sm font-medium text-gray-700"
-            key={language}
-          >
-            <span>
-              {label} ({name})
-            </span>
-            {title ? (
-              <input {...props} maxLength={255} />
-            ) : (
-              <textarea {...props} rows={4} />
+          <div key={language}>
+            <label className="space-y-1 text-sm font-medium text-gray-700">
+              <span>
+                {label} ({name})
+              </span>
+              {title ? (
+                <input {...props} maxLength={255} />
+              ) : (
+                <textarea {...props} rows={4} />
+              )}
+            </label>
+            {activeLanguage === language && (
+              <SimilarStories text={value[language]} storyId={storyId} />
             )}
-          </label>
+          </div>
         );
       })}
     </div>
@@ -259,6 +269,7 @@ export default function StoryEditor({
               Story details
             </h2>
             <BilingualFields
+              storyId={story?.story_id}
               label="Title"
               value={name}
               onChange={setName}
@@ -320,6 +331,7 @@ export default function StoryEditor({
                   </div>
                 </div>
                 <BilingualFields
+                  storyId={story?.story_id}
                   label="Text"
                   value={segment.text}
                   onChange={(text) => updateSegment(segment.key, { text })}
@@ -349,7 +361,12 @@ export default function StoryEditor({
           </section>
           <section className={sectionClass}>
             <h2 className="text-lg font-semibold text-gray-900">Moral</h2>
-            <BilingualFields label="Moral" value={moral} onChange={setMoral} />
+            <BilingualFields
+              storyId={story?.story_id}
+              label="Moral"
+              value={moral}
+              onChange={setMoral}
+            />
           </section>
         </fieldset>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-100 bg-white p-4 sm:p-6">

@@ -98,6 +98,11 @@ const MainLayout: React.FC<LayoutProps> = ({ children, profile }) => {
       icon: <Bell size={20} />,
     },
     {
+      text: "Adhkar",
+      path: siteRoutes.adhkar,
+      icon: <BookOpenText size={20} />,
+    },
+    {
       text: "Admin Access",
       path: siteRoutes.adminAccess,
       icon: <ShieldCheck size={20} />,

@@ -77,6 +77,11 @@ async function readData<T>(
 const endpoint = "/api/admin/islamic-stories";
 
 export const IslamicStoriesApi = {
+  search: (q: string) =>
+    readData<StoryPage>(
+      getRequest(endpoint, { q, page: 1, limit: 6 }),
+      "Could not check for similar stories.",
+    ),
   async listOrder(q?: string): Promise<StorySummary[]> {
     const ordered = await readData<StoryOrderEntry[]>(
       getRequest(`${endpoint}/order`, q ? { q } : undefined),

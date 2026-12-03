@@ -1,3 +1,4 @@
+import AdhkarAdmin from "@/containers/adhkar";
 import { useEffect, useState, type ReactElement } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import MainLayout from "@/components/layouts/main-layout";
@@ -50,6 +51,7 @@ const sections: {
   { path: siteRoutes.qa, element: <Qa /> },
   { path: siteRoutes.dhikrTypes, element: <DhikrTypes /> },
   { path: siteRoutes.notifications, element: <Notifications /> },
+  { path: siteRoutes.adhkar, element: <AdhkarAdmin /> },
   { path: siteRoutes.adminAccess, element: <AdminAccess /> },
 ];
 
