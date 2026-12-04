@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import {
@@ -112,7 +112,8 @@ export default function AdhkarAdmin() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [search, setSearch] = useState("");
+  const beforeEditing = useRef<Catalog | null>(null);
   const lastId = useRef(0);
 
   async function load() {
@@ -121,7 +122,6 @@ export default function AdhkarAdmin() {
     const result = await getRequest(endpoint);
     if (result?.success && result.data) {
       setCatalog(result.data);
-      setDirty(false);
     } else setError("Could not load the Adhkar catalog.");
     setLoading(false);
   }
@@ -159,26 +159,24 @@ export default function AdhkarAdmin() {
 
   function update(fields: Partial<Catalog>) {
     setCatalog((current) => current && { ...current, ...fields });
-    setDirty(true);
   }
 
-  async function save() {
-    if (!dirty || busy) return;
+  async function save(next: Catalog) {
     setBusy(true);
     setError("");
     try {
-      const result = await putRequest(endpoint, catalog);
+      const result = await putRequest(endpoint, next);
       if (!result?.success || !result.data) {
         setError(
           result?.message ||
             result?.error ||
             "Could not save the Adhkar catalog.",
         );
-        return;
+        return false;
       }
       setCatalog(result.data);
-      setDirty(false);
       successToaster("Adhkar saved.");
+      return true;
     } finally {
       setBusy(false);
     }
@@ -216,13 +214,13 @@ export default function AdhkarAdmin() {
       const answer = await confirmationPopup(
         `Delete ${level}?`,
         level === "dua"
-          ? "This dua will be removed when you save."
-          : `This ${level} and its contents will be removed when you save.`,
+          ? "This dua will be permanently removed."
+          : `This ${level} and its contents will be permanently removed.`,
       );
       if (!answer.isConfirmed) return;
-      setEditing(undefined);
       if (level === "dua") {
-        update({
+        await save({
+          ...catalog!,
           duas: catalog!.duas.filter((row) => row.dua_id !== id),
         });
       } else {
@@ -233,7 +231,8 @@ export default function AdhkarAdmin() {
                 .map((item) => item.id)
             : [id],
         );
-        update({
+        await save({
+          ...catalog!,
           categories:
             level === "category"
               ? catalog!.categories.filter((item) => item.id !== id)
@@ -250,14 +249,37 @@ export default function AdhkarAdmin() {
   }
 
   function openCategory(id?: number) {
+    setSearch("");
     setCategoryId(id);
     setTopicId(undefined);
     setEditing(undefined);
   }
 
   function openTopic(id?: number) {
+    setSearch("");
     setTopicId(id);
     setEditing(undefined);
+  }
+
+  function startEditing(level: "category" | "topic" | "dua", id: number) {
+    beforeEditing.current = catalog;
+    setError("");
+    setEditing({ level, id });
+  }
+
+  function cancelEdit() {
+    setCatalog(beforeEditing.current);
+    beforeEditing.current = null;
+    setEditing(undefined);
+    setError("");
+  }
+
+  async function finishEdit() {
+    if (!catalog || busy) return;
+    if (catalog === beforeEditing.current || (await save(catalog))) {
+      beforeEditing.current = null;
+      setEditing(undefined);
+    }
   }
 
   function add() {
@@ -274,7 +296,7 @@ export default function AdhkarAdmin() {
           },
         ],
       });
-      setEditing({ level: "dua", id });
+      startEditing("dua", id);
     } else if (category) {
       update({
         topics: [
@@ -282,7 +304,7 @@ export default function AdhkarAdmin() {
           { id, categoryId: category.id, title: emptyText },
         ],
       });
-      setEditing({ level: "topic", id });
+      startEditing("topic", id);
     } else {
       update({
         categories: [
@@ -294,7 +316,7 @@ export default function AdhkarAdmin() {
           },
         ],
       });
-      setEditing({ level: "category", id });
+      startEditing("category", id);
     }
   }
 
@@ -317,6 +339,18 @@ export default function AdhkarAdmin() {
           image: item.image,
           subtitle: `${catalog.topics.filter((entry) => entry.categoryId === item.id).length} topics`,
         }));
+  const normalize = (text: string) =>
+    text
+      .normalize("NFC")
+      .replace(/\u0640|[\u064b-\u065f]|\u0670/gu, "")
+      .toLocaleLowerCase()
+      .trim();
+  const query = normalize(search);
+  const visibleRows = rows.filter((row) =>
+    [row.text.en_text, row.text.ar_text, row.subtitle ?? ""].some((field) =>
+      normalize(field).includes(query),
+    ),
+  );
   const categoryToEdit =
     editing?.level === "category"
       ? catalog.categories.find((item) => item.id === editing.id)
@@ -336,9 +370,6 @@ export default function AdhkarAdmin() {
     <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold text-primary">Adhkar</h1>
-        <Button disabled={!dirty} isLoading={busy} onClick={() => void save()}>
-          Save changes
-        </Button>
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-700">
@@ -346,7 +377,7 @@ export default function AdhkarAdmin() {
         </p>
       )}
       <fieldset disabled={busy} className="min-w-0 space-y-4">
-        {category && (
+        {!editing && category && (
           <nav
             aria-label="Adhkar navigation"
             className="flex items-center gap-2 text-sm"
@@ -386,13 +417,24 @@ export default function AdhkarAdmin() {
           <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Edit {editing.level}</h2>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setEditing(undefined)}
-              >
-                Done
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={cancelEdit}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  isLoading={busy}
+                  onClick={() => void finishEdit()}
+                >
+                  Done
+                </Button>
+              </div>
             </div>
             {categoryToEdit && (
               <>
@@ -506,90 +548,105 @@ export default function AdhkarAdmin() {
             )}
           </section>
         )}
-        <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-semibold">{heading}</h2>
-              {category && (
-                <p className="text-sm text-gray-500">
-                  {topic ? "Duas" : "Topics"}
-                </p>
-              )}
+        {!editing && (
+          <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold">{heading}</h2>
+                {category && (
+                  <p className="text-sm text-gray-500">
+                    {topic ? "Duas" : "Topics"}
+                  </p>
+                )}
+              </div>
+              <Button size="sm" variant="secondary" onClick={add}>
+                Add {level}
+              </Button>
             </div>
-            <Button size="sm" variant="secondary" onClick={add}>
-              Add {level}
-            </Button>
-          </div>
-          {rows.length === 0 && (
-            <p className="py-5 text-sm text-gray-500">
-              No {topic ? "duas" : category ? "topics" : "categories"} yet.
-            </p>
-          )}
-          <ul className="divide-y divide-gray-100">
-            {rows.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-start justify-between gap-3 py-3 sm:flex-nowrap"
-              >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-50"
-                  onClick={() =>
-                    topic
-                      ? setEditing({ level, id: row.id })
-                      : category
-                        ? openTopic(row.id)
-                        : openCategory(row.id)
-                  }
+            <Input
+              aria-label={`Search ${level === "category" ? "categories" : `${level}s`}`}
+              placeholder="Search Arabic or English"
+              type="search"
+              dir="auto"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              rightElement={
+                <Search size={16} aria-hidden className="text-gray-500" />
+              }
+            />
+            {visibleRows.length === 0 && (
+              <p className="py-5 text-sm text-gray-500">
+                {query
+                  ? "No matching results."
+                  : `No ${topic ? "duas" : category ? "topics" : "categories"} yet.`}
+              </p>
+            )}
+            <ul className="grid gap-3 lg:grid-cols-2">
+              {visibleRows.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm"
                 >
-                  {"image" in row && typeof row.image === "string" && (
-                    <CategoryImage key={row.image} path={row.image} />
-                  )}
-                  <span className="min-w-0 flex-1 space-y-1">
-                    <span className="block font-medium text-gray-900">
-                      {row.text.en_text ||
-                        (row.text.ar_text ? "" : `New ${level}`)}
-                    </span>
-                    {row.text.ar_text && (
-                      <bdi lang="ar" className="block text-sm text-gray-700">
-                        {row.text.ar_text}
-                      </bdi>
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-50"
+                    onClick={() =>
+                      topic
+                        ? startEditing(level, row.id)
+                        : category
+                          ? openTopic(row.id)
+                          : openCategory(row.id)
+                    }
+                  >
+                    {"image" in row && typeof row.image === "string" && (
+                      <CategoryImage key={row.image} path={row.image} />
                     )}
-                    {row.subtitle && (
-                      <span className="block text-xs text-gray-500">
-                        {row.subtitle}
+                    <span className="min-w-0 flex-1 space-y-1">
+                      <span className="block font-medium text-gray-900">
+                        {row.text.en_text ||
+                          (row.text.ar_text ? "" : `New ${level}`)}
                       </span>
+                      {row.text.ar_text && (
+                        <bdi lang="ar" className="block text-sm text-gray-700">
+                          {row.text.ar_text}
+                        </bdi>
+                      )}
+                      {row.subtitle && (
+                        <span className="block text-xs text-gray-500">
+                          {row.subtitle}
+                        </span>
+                      )}
+                    </span>
+                    {!topic && (
+                      <ChevronRight
+                        size={18}
+                        className="shrink-0 text-gray-400"
+                        aria-hidden
+                      />
                     )}
-                  </span>
-                  {!topic && (
-                    <ChevronRight
-                      size={18}
-                      className="shrink-0 text-gray-400"
-                      aria-hidden
-                    />
-                  )}
-                </button>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setEditing({ level, id: row.id })}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-red-600"
-                    onClick={() => void remove(level, row.id)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  </button>
+                  <div className="flex justify-end gap-1 border-t border-gray-100 pt-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => startEditing(level, row.id)}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-red-600"
+                      onClick={() => void remove(level, row.id)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </fieldset>
     </div>
   );
