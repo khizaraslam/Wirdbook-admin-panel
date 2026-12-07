@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Search } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import {
@@ -54,6 +54,7 @@ type Dua = {
   dua: TextFields;
   transliteration: string;
   reference?: TextFields | null;
+  comment?: string;
 };
 type Catalog = {
   revision: number;
@@ -320,12 +321,35 @@ export default function AdhkarAdmin() {
     }
   }
 
+  function swap<T>(items: T[], first: T, second: T) {
+    return items.map((item) =>
+      item === first ? second : item === second ? first : item,
+    );
+  }
+
+  async function move(index: number, direction: -1 | 1) {
+    if (!catalog || busy || search.trim()) return;
+    if (topic) {
+      const first = duas[index];
+      const second = duas[index + direction];
+      if (first && second)
+        await save({ ...catalog, duas: swap(catalog.duas, first, second) });
+    } else if (category) {
+      const first = topics[index];
+      const second = topics[index + direction];
+      if (first && second)
+        await save({ ...catalog, topics: swap(catalog.topics, first, second) });
+    }
+  }
+
   const level = topic ? "dua" : category ? "topic" : "category";
   const rows = topic
     ? duas.map((item) => ({
         id: item.dua_id,
         text: item.dua,
         subtitle: item.reference?.en_text,
+        comment: item.comment?.trim(),
+        keywords: [item.transliteration, item.reference?.ar_text ?? ""],
       }))
     : category
       ? topics.map((item) => ({
@@ -346,11 +370,30 @@ export default function AdhkarAdmin() {
       .toLocaleLowerCase()
       .trim();
   const query = normalize(search);
+  const matches = (fields: string[]) =>
+    fields.some((field) => normalize(field).includes(query));
   const visibleRows = rows.filter((row) =>
-    [row.text.en_text, row.text.ar_text, row.subtitle ?? ""].some((field) =>
-      normalize(field).includes(query),
-    ),
+    matches([
+      row.text.en_text,
+      row.text.ar_text,
+      row.subtitle ?? "",
+      ...("keywords" in row ? (row.keywords ?? []) : []),
+    ]),
   );
+  const matchingDuas =
+    query && !topic
+      ? catalog.duas.filter(
+          (item) =>
+            (!category || topics.some(({ id }) => id === item.subCategoryId)) &&
+            matches([
+              item.dua.ar_text,
+              item.dua.en_text,
+              item.transliteration,
+              item.reference?.ar_text ?? "",
+              item.reference?.en_text ?? "",
+            ]),
+        )
+      : [];
   const categoryToEdit =
     editing?.level === "category"
       ? catalog.categories.find((item) => item.id === editing.id)
@@ -544,6 +587,25 @@ export default function AdhkarAdmin() {
                     })
                   }
                 />
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>Admin comment</span>
+                  <textarea
+                    className={fieldClass}
+                    dir="auto"
+                    rows={3}
+                    maxLength={2000}
+                    value={duaToEdit.comment ?? ""}
+                    onChange={(event) =>
+                      update({
+                        duas: catalog.duas.map((row) =>
+                          row.dua_id === duaToEdit.dua_id
+                            ? { ...row, comment: event.target.value }
+                            : row,
+                        ),
+                      })
+                    }
+                  />
+                </label>
               </>
             )}
           </section>
@@ -564,7 +626,7 @@ export default function AdhkarAdmin() {
               </Button>
             </div>
             <Input
-              aria-label={`Search ${level === "category" ? "categories" : `${level}s`}`}
+              aria-label="Search Adhkaar"
               placeholder="Search Arabic or English"
               type="search"
               dir="auto"
@@ -574,7 +636,46 @@ export default function AdhkarAdmin() {
                 <Search size={16} aria-hidden className="text-gray-500" />
               }
             />
-            {visibleRows.length === 0 && (
+            {matchingDuas.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">
+                  Matching duas ({matchingDuas.length})
+                </h3>
+                <ul className="divide-y divide-gray-100">
+                  {matchingDuas.map((item) => {
+                    const parent = catalog.topics.find(
+                      ({ id }) => id === item.subCategoryId,
+                    );
+                    if (!parent) return null;
+                    return (
+                      <li key={item.dua_id}>
+                        <button
+                          type="button"
+                          className="w-full rounded-lg p-2 text-left hover:bg-gray-50"
+                          onClick={() => {
+                            setCategoryId(parent.categoryId);
+                            setTopicId(parent.id);
+                            setSearch("");
+                            startEditing("dua", item.dua_id);
+                          }}
+                        >
+                          <span className="block font-medium">
+                            {parent.title.en_text || parent.title.ar_text}
+                          </span>
+                          <span className="block line-clamp-2 text-sm">
+                            {item.dua.en_text}
+                          </span>
+                          <bdi lang="ar" className="block line-clamp-2 text-sm">
+                            {item.dua.ar_text}
+                          </bdi>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {visibleRows.length === 0 && matchingDuas.length === 0 && (
               <p className="py-5 text-sm text-gray-500">
                 {query
                   ? "No matching results."
@@ -582,7 +683,7 @@ export default function AdhkarAdmin() {
               </p>
             )}
             <ul className="grid gap-3 lg:grid-cols-2">
-              {visibleRows.map((row) => (
+              {visibleRows.map((row, index) => (
                 <li
                   key={row.id}
                   className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm"
@@ -625,7 +726,41 @@ export default function AdhkarAdmin() {
                       />
                     )}
                   </button>
-                  <div className="flex justify-end gap-1 border-t border-gray-100 pt-2">
+                  {"comment" in row && row.comment && (
+                    <div className="mx-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-gray-800">
+                      <div className="font-medium">Admin comment</div>
+                      <p dir="auto" className="whitespace-pre-wrap break-words">
+                        {row.comment}
+                      </p>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap justify-end gap-1 border-t border-gray-100 pt-2">
+                    {category && !query && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={index === 0}
+                          aria-label={`Move ${level} up`}
+                          title="Move up"
+                          onClick={() => void move(index, -1)}
+                        >
+                          <ArrowUp size={16} aria-hidden />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={index === visibleRows.length - 1}
+                          aria-label={`Move ${level} down`}
+                          title="Move down"
+                          onClick={() => void move(index, 1)}
+                        >
+                          <ArrowDown size={16} aria-hidden />
+                        </Button>
+                      </>
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
