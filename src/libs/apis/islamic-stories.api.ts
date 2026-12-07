@@ -10,6 +10,14 @@ export interface StoryText {
   english: string;
 }
 
+export type StoryAttachmentKey =
+  | "arabic_audio"
+  | "arabic_transcription"
+  | "english_audio"
+  | "english_transcription";
+
+type StoryAttachmentIds = Partial<Record<`${StoryAttachmentKey}_id`, string | null>>;
+
 export interface StorySummary {
   story_id: number;
   position?: number;
@@ -19,7 +27,7 @@ export interface StorySummary {
   published: boolean;
 }
 
-export interface StoryDetail extends StorySummary {
+export interface StoryDetail extends StorySummary, StoryAttachmentIds, Partial<Record<StoryAttachmentKey, string | null>> {
   moral: StoryText;
   segments: (StoryText & {
     index: number;
@@ -28,7 +36,7 @@ export interface StoryDetail extends StorySummary {
   })[];
 }
 
-export interface StoryPayload {
+export interface StoryPayload extends StoryAttachmentIds {
   story_name: StoryText;
   story_image_id: string | null;
   published: boolean;
@@ -136,6 +144,14 @@ export const IslamicStoriesApi = {
       deleteRequest(`${endpoint}/${id}`),
       "Could not delete this story.",
     ),
+  uploadAttachment: (file: File, type: "audio" | "json") => {
+    const form = new FormData();
+    form.append("file", file);
+    return readData<ImageMedia>(
+      postRequest("/api/admin/media/upload", form, { type, storyAttachment: "true" }),
+      "Could not upload the story attachment.",
+    );
+  },
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append("file", file);

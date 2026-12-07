@@ -5,7 +5,9 @@ import Button from "@/components/ui/Button";
 import {
   IslamicStoriesApi,
   storyImageUrl,
+  type StoryAttachmentKey,
   type StoryDetail,
+  type StoryPayload,
   type StoryText,
 } from "@/libs/apis/islamic-stories.api";
 
@@ -23,6 +25,13 @@ interface SegmentDraft {
 
 const blankText: StoryText = { arabic: "", english: "" };
 const blankImage: ImageDraft = { id: null, url: null };
+const attachmentFields = [
+  { key: "arabic_audio", label: "Arabic audio", type: "audio" },
+  { key: "english_audio", label: "English audio", type: "audio" },
+  { key: "arabic_transcription", label: "Arabic transcription", type: "json" },
+  { key: "english_transcription", label: "English transcription", type: "json" },
+] as const;
+
 const maxSegments = 200;
 const inputClass =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -156,6 +165,13 @@ export default function StoryEditor({
     id: story?.story_image_id ?? null,
     url: story?.story_image ?? null,
   });
+  const [attachments, setAttachments] = useState<Partial<Record<StoryAttachmentKey, ImageDraft>>>(() =>
+    Object.fromEntries(attachmentFields.map(({ key }) => [
+      key, { id: story?.[`${key}_id`] ?? null, url: story?.[key] ?? null },
+    ])),
+  );
+  const updateAttachment = (key: StoryAttachmentKey, value: ImageDraft) =>
+    setAttachments((current) => ({ ...current, [key]: value }));
   const [segments, setSegments] = useState<SegmentDraft[]>(
     () =>
       story?.segments.map((segment) => ({
@@ -228,7 +244,18 @@ export default function StoryEditor({
         );
         orderedSegments.push({ ...segment.text, segment_image_id: imageId });
       }
+      const attachmentIds: Partial<StoryPayload> = {};
+      for (const { key, type } of attachmentFields) {
+        const draft = attachments[key];
+        if (!draft) continue;
+        const media = draft.file
+          ? await IslamicStoriesApi.uploadAttachment(draft.file, type)
+          : draft;
+        if (draft.file) updateAttachment(key, media);
+        attachmentIds[`${key}_id`] = media.id;
+      }
       await IslamicStoriesApi.save(story?.story_id, {
+        ...attachmentIds,
         story_name: name,
         story_image_id: coverId,
         segments: orderedSegments,
@@ -280,6 +307,45 @@ export default function StoryEditor({
               image={cover}
               onChange={setCover}
             />
+          </section>
+          <section className={sectionClass}>
+            <h2 className="text-lg font-semibold text-gray-900">Audio and transcriptions</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {attachmentFields.map(({ key, label, type }) => {
+                const draft = attachments[key];
+                const url = storyImageUrl(draft?.url ?? null);
+                return (
+                  <div key={key} className="min-w-0 space-y-2 rounded-lg border border-gray-200 p-3">
+                    <label className="block space-y-2 text-sm font-medium">
+                      <span>{label} (optional)</span>
+                      <input
+                        className={inputClass}
+                        type="file"
+                        accept={type === "audio" ? ".mp3,.m4a" : ".json,application/json"}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          event.currentTarget.value = "";
+                          if (file) updateAttachment(key, { ...blankImage, file });
+                        }}
+                      />
+                    </label>
+                    {draft?.file && <p className="break-words text-sm">{draft.file.name}</p>}
+                    {url && (type === "audio" ? (
+                      <audio aria-label={label} controls preload="none" src={url} className="w-full" />
+                    ) : (
+                      <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
+                        Open transcription JSON
+                      </a>
+                    ))}
+                    {(draft?.id || draft?.file) && (
+                      <button type="button" className="block text-sm text-red-600" onClick={() => updateAttachment(key, blankImage)}>
+                        Remove {label.toLowerCase()}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </section>
           <section className={sectionClass}>
             <h2 className="text-lg font-semibold text-gray-900">Segments</h2>
