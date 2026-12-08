@@ -27,7 +27,13 @@ export default function Reciters() {
     try {
       const response = await getRequest(endpoint);
       if (!response?.success) throw new Error("Could not load reciter files.");
-      setFiles(response.data);
+      const data = response.data;
+      const wordByWord = data?.word_by_word ?? data?.simple;
+      const verseWise = data?.verse_wise;
+      if (!Array.isArray(wordByWord) || !Array.isArray(verseWise)) {
+        throw new Error("Unexpected reciter files response.");
+      }
+      setFiles({ word_by_word: wordByWord, verse_wise: verseWise });
       setError("");
     } catch {
       setError("Could not load reciter files.");
@@ -73,7 +79,7 @@ export default function Reciters() {
   return (
     <div className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">Reciters</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Quran Reciters</h1>
         <AdminAction action="create">
           <Button variant="primary" leftIcon={<Plus size={18} />} onClick={() => openEditor()}>
             Add reciter database
