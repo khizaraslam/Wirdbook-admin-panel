@@ -1,4 +1,7 @@
-import { normalizeHighlightText } from "./normalize-highlight-text";
+import {
+  highlightTextSimilarity,
+  normalizeHighlightText,
+} from "./normalize-highlight-text";
 import { useAdminAction } from "@/utils/helpers/admin-action-context";
 import AdminAction from "@/components/ui/AdminAction";
 import React, { useEffect, useState } from "react";
@@ -85,14 +88,29 @@ const IslamicHighlights = () => {
   }, []);
 
   const query = normalizeHighlightText(search);
-  const filteredData = data.filter((item) => {
-    if (timeSlotFilter !== "all" && item.timeSlot !== timeSlotFilter) {
-      return false;
-    }
-    if (tagFilter !== "all" && item.tagId !== tagFilter) return false;
-    return !query || [item.message.ar, item.message.en, item.source.ar, item.source.en]
-      .some((text) => normalizeHighlightText(text ?? "").includes(query));
+  const matchingFilters = data.filter((item) => {
+    const matchesTime = timeSlotFilter === "all" || item.timeSlot === timeSlotFilter;
+    const matchesTag = tagFilter === "all" || item.tagId === tagFilter;
+    return matchesTime && matchesTag;
   });
+  const filteredData = query
+    ? matchingFilters
+        .map((item) => {
+          const score = Math.max(
+            ...[item.message.ar, item.message.en, item.source.ar, item.source.en]
+              .map((text) => {
+                const normalized = normalizeHighlightText(text ?? "");
+                if (normalized === query) return 2;
+                if (normalized.includes(query)) return 1;
+                return highlightTextSimilarity(query, text ?? "");
+              }),
+          );
+          return { item, score };
+        })
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(({ item }) => item)
+    : matchingFilters;
 
   const canReorder = useAdminAction("edit");
   const handleDragEnd = async (event: DragEndEvent) => {
@@ -245,6 +263,41 @@ const IslamicHighlights = () => {
           className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 sm:max-w-md"
         />
       </label>
+      {query && !isLoading && (
+        <section
+          aria-labelledby="highlight-search-suggestions"
+          className="mb-4 max-w-2xl rounded-lg border border-gray-200 bg-white p-3"
+        >
+          <h3 id="highlight-search-suggestions" className="text-sm font-semibold text-gray-900">
+            Similar saved highlights
+          </h3>
+          <p role="status" className="mt-1 text-sm text-gray-600">
+            {filteredData.length === 0
+              ? "No matching highlights."
+              : `${filteredData.length} matching highlights`}
+          </p>
+          {filteredData.length > 0 && (
+            <ul className="mt-2 divide-y divide-gray-100">
+              {filteredData.slice(0, 5).map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewing(item)}
+                    className="block w-full rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    {item.message.en && <span className="block line-clamp-2">{item.message.en}</span>}
+                    {item.message.ar && (
+                      <span dir="rtl" lang="ar" className="block line-clamp-2 text-right">
+                        {item.message.ar}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {filteredData.length > 0 ? (
         <DndContext
           sensors={sensors}
@@ -260,6 +313,7 @@ const IslamicHighlights = () => {
                 <SortableHighlightItem
                   key={item.id}
                   highlight={item}
+                  showFullText={Boolean(query)}
                   onPreview={setPreviewing}
                   onEdit={setEditing}
                   onDelete={handleDelete}

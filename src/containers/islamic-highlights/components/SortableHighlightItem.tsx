@@ -22,6 +22,7 @@ import {
 
 interface SortableHighlightItemProps {
   highlight: IslamicHighlightDTO;
+  showFullText?: boolean;
   onPreview: (item: IslamicHighlightDTO) => void;
   onEdit: (item: IslamicHighlightDTO) => void;
   onDelete: (id: string) => void;
@@ -30,11 +31,13 @@ interface SortableHighlightItemProps {
 
 const SortableHighlightItem: React.FC<SortableHighlightItemProps> = ({
   highlight,
+  showFullText = false,
   onPreview,
   onEdit,
   onDelete,
   onToggleEnabled,
 }) => {
+  const textLayout = showFullText ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "truncate";
   const canReorder = useAdminAction("edit");
   const {
     attributes,
@@ -94,7 +97,7 @@ const SortableHighlightItem: React.FC<SortableHighlightItemProps> = ({
           className="min-w-0 flex-1 py-0.5 text-left hover:opacity-90"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold text-gray-900 truncate">
+            <h3 className={`max-w-full text-lg font-semibold text-gray-900 ${textLayout}`}>
               {highlight.message.en || highlight.message.ar || "—"}
             </h3>
             <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 shrink-0">
@@ -131,12 +134,17 @@ const SortableHighlightItem: React.FC<SortableHighlightItemProps> = ({
               )}
             </span>
           </div>
-          <p className="text-sm text-muted truncate mt-1" dir="rtl">
+          <p className={`mt-1 text-sm text-muted ${textLayout}`} dir="rtl">
             {highlight.message.ar || "—"}
           </p>
           {(highlight.source.en || highlight.source.ar) && (
-            <p className="text-xs text-gray-500 truncate mt-0.5">
+            <p className={`mt-0.5 text-xs text-gray-500 ${textLayout}`}>
               {highlight.source.en || highlight.source.ar}
+            </p>
+          )}
+          {showFullText && highlight.source.en && highlight.source.ar && (
+            <p className={`mt-0.5 text-xs text-gray-500 ${textLayout}`} dir="rtl">
+              {highlight.source.ar}
             </p>
           )}
           <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-400">
