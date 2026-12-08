@@ -83,6 +83,11 @@ const MainLayout: React.FC<LayoutProps> = ({ children, profile }) => {
       icon: <Library size={20} />,
     },
     {
+      text: "Reciters",
+      path: siteRoutes.reciters,
+      icon: <Music2 size={20} />,
+    },
+    {
       text: "Qasidas",
       path: siteRoutes.qasidas,
       icon: <Music2 size={20} />,

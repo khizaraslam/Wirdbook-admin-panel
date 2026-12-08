@@ -11,15 +11,16 @@ import {
 
 interface BooksTableProps {
   items: BookDTO[];
+  title?: string;
   onUpdate: (item: BookDTO) => void;
 }
 
-const BooksTable: React.FC<BooksTableProps> = ({ items, onUpdate }) => {
+const BooksTable: React.FC<BooksTableProps> = ({ items, onUpdate, title = "All books" }) => {
   return (
     <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-6 overflow-hidden">
       <div className="border-b border-gray-50 bg-white mb-4">
         <h2 className="text-lg font-bold text-gray-900 tracking-tight">
-          All books
+          {title}
         </h2>
         <p className="text-gray-400 text-sm font-medium mt-0.5">
           {items.length} {items.length === 1 ? "file" : "files"}

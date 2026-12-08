@@ -12,6 +12,7 @@ import IslamicStories from "@/containers/islamic-stories";
 import IslamicHighlights from "@/containers/islamic-highlights";
 import HijriEvents from "@/containers/hijri-events";
 import SyncModules from "@/containers/sync-modules";
+import Reciters from "@/containers/reciters";
 import Books from "@/containers/books";
 import Qasidas from "@/containers/qasidas";
 import Communities from "@/containers/communities";
@@ -46,6 +47,7 @@ const sections: {
   { path: siteRoutes.hijriEvents, element: <HijriEvents /> },
   { path: siteRoutes.syncModules, element: <SyncModules /> },
   { path: siteRoutes.books, element: <Books /> },
+  { path: siteRoutes.reciters, element: <Reciters /> },
   { path: siteRoutes.qasidas, element: <Qasidas />, nested: true },
   { path: siteRoutes.communities, element: <Communities />, nested: true },
   { path: siteRoutes.qa, element: <Qa /> },

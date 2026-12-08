@@ -39,6 +39,7 @@ const routePermissions: Partial<Record<siteRoutes, string>> = {
   [siteRoutes.islamicStories]: "islamic-stories",
   [siteRoutes.hijriEvents]: "hijri-events",
   [siteRoutes.books]: "books",
+  [siteRoutes.reciters]: "reciters",
   [siteRoutes.qasidas]: "qasidas",
   [siteRoutes.communities]: "communities",
   [siteRoutes.qa]: "communities",

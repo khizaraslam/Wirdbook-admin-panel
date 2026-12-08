@@ -11,6 +11,7 @@ export enum siteRoutes {
   hijriEvents = "/hijri-events",
   syncModules = "/sync-modules",
   books = "/books",
+  reciters = "/reciters",
   qasidas = "/qasidas",
   communities = "/communities",
   dhikrTypes = "/dhikr-types",
