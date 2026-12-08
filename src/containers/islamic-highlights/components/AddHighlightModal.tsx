@@ -1,3 +1,4 @@
+import type { IslamicHighlightDTO as ExistingHighlight } from "@/utils/helpers/models/islamic-highlights/islamic-highlight.dto";
 import React, { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import Modal from "@/components/ui/Modal";
@@ -12,6 +13,7 @@ import type { CreateIslamicHighlightTagDTO } from "@/utils/helpers/models/islami
 import type { HighlightTagMutationResult } from "@/utils/helpers/islamic-highlights/helpers";
 
 interface AddHighlightModalProps {
+  highlights: ExistingHighlight[];
   isOpen: boolean;
   onClose: () => void;
   onAdd: (data: FormData) => Promise<boolean>;
@@ -24,6 +26,7 @@ interface AddHighlightModalProps {
 }
 
 const AddHighlightModal: React.FC<AddHighlightModalProps> = ({
+  highlights,
   isOpen,
   onClose,
   onAdd,
@@ -104,6 +107,7 @@ const AddHighlightModal: React.FC<AddHighlightModalProps> = ({
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <HighlightFormFields
+          highlights={highlights}
           register={register}
           errors={errors}
           watch={watch}

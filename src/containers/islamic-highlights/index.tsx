@@ -1,3 +1,4 @@
+import { normalizeHighlightText } from "./normalize-highlight-text";
 import { useAdminAction } from "@/utils/helpers/admin-action-context";
 import AdminAction from "@/components/ui/AdminAction";
 import React, { useEffect, useState } from "react";
@@ -56,6 +57,7 @@ const IslamicHighlights = () => {
   } = useIslamicHighlights();
   const { isLoading } = useStore();
 
+  const [search, setSearch] = useState("");
   const [data, setData] = useState<IslamicHighlightDTO[]>([]);
   const [tags, setTags] = useState<IslamicHighlightTagDTO[]>([]);
   const [timeSlotFilter, setTimeSlotFilter] = useState<TimeSlotFilter>("all");
@@ -82,17 +84,19 @@ const IslamicHighlights = () => {
     refreshTags();
   }, []);
 
+  const query = normalizeHighlightText(search);
   const filteredData = data.filter((item) => {
     if (timeSlotFilter !== "all" && item.timeSlot !== timeSlotFilter) {
       return false;
     }
     if (tagFilter !== "all" && item.tagId !== tagFilter) return false;
-    return true;
+    return !query || [item.message.ar, item.message.en, item.source.ar, item.source.en]
+      .some((text) => normalizeHighlightText(text ?? "").includes(query));
   });
 
   const canReorder = useAdminAction("edit");
   const handleDragEnd = async (event: DragEndEvent) => {
-    if (!canReorder) return;
+    if (!canReorder || query) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
@@ -231,11 +235,21 @@ const IslamicHighlights = () => {
         </div>
       </div>
 
+      <label className="mb-4 block">
+        <span className="sr-only">Search highlights</span>
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search Arabic or English text"
+          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 sm:max-w-md"
+        />
+      </label>
       {filteredData.length > 0 ? (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
+          onDragEnd={query ? undefined : handleDragEnd}
         >
           <SortableContext
             items={filteredData.map((h) => h.id)}
@@ -259,12 +273,12 @@ const IslamicHighlights = () => {
         <CustomMessageDisplay
           show={!isLoading}
           title={
-            data.length > 0
+            query ? "No matching highlights" : data.length > 0
               ? "No Highlights in This Slot"
               : "No Highlights Found"
           }
           slogan={
-            data.length > 0
+            query ? "Try another search term" : data.length > 0
               ? "Try another time slot filter or add a new highlight"
               : "Add your first scheduled message to get started"
           }
@@ -273,6 +287,7 @@ const IslamicHighlights = () => {
       )}
 
       <AddHighlightModal
+        highlights={data}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onAdd={async (formData) => {
@@ -287,6 +302,7 @@ const IslamicHighlights = () => {
       />
 
       <EditHighlightModal
+        highlights={data}
         isOpen={!!editing}
         highlight={editing}
         onClose={() => setEditing(null)}
