@@ -37,6 +37,36 @@ import { confirmationPopup } from "@/utils/helpers/common/alert-service";
 import CustomMessageDisplay from "@/components/data-not-found";
 import useStore from "@/hooks/useStore";
 
+const searchHistoryKey = "islamic-highlights-search-history";
+const searchHistoryLimit = 10;
+
+function readSearchHistory(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(searchHistoryKey) ?? "[]");
+    return Array.isArray(stored)
+      ? stored.filter((term): term is string => typeof term === "string").slice(0, searchHistoryLimit)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberSearch(term: string) {
+  const query = normalizeHighlightText(term);
+  const previous = readSearchHistory();
+  if (!query) return previous;
+  const next = [
+    term.trim(),
+    ...previous.filter((entry) => normalizeHighlightText(entry) !== query),
+  ].slice(0, searchHistoryLimit);
+  try {
+    localStorage.setItem(searchHistoryKey, JSON.stringify(next));
+  } catch {
+    // Search remains available when browser storage is disabled.
+  }
+  return next;
+}
+
 type TimeSlotFilter = "all" | IslamicHighlightTimeSlot;
 
 const TIME_SLOT_FILTERS: { value: TimeSlotFilter; label: string }[] = [
@@ -61,6 +91,7 @@ const IslamicHighlights = () => {
   const { isLoading } = useStore();
 
   const [search, setSearch] = useState("");
+  const [searchHistory, setSearchHistory] = useState(readSearchHistory);
   const [data, setData] = useState<IslamicHighlightDTO[]>([]);
   const [tags, setTags] = useState<IslamicHighlightTagDTO[]>([]);
   const [timeSlotFilter, setTimeSlotFilter] = useState<TimeSlotFilter>("all");
@@ -87,7 +118,21 @@ const IslamicHighlights = () => {
     refreshTags();
   }, []);
 
+  useEffect(() => {
+    if (!normalizeHighlightText(search)) return;
+    const timer = window.setTimeout(() => setSearchHistory(rememberSearch(search)), 1200);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const query = normalizeHighlightText(search);
+  const searchSuggestions = query
+    ? searchHistory
+        .filter((term) => {
+          const normalized = normalizeHighlightText(term);
+          return normalized !== query && normalized.startsWith(query);
+        })
+        .slice(0, 5)
+    : [];
   const matchingFilters = data.filter((item) => {
     const matchesTime = timeSlotFilter === "all" || item.timeSlot === timeSlotFilter;
     const matchesTag = tagFilter === "all" || item.tagId === tagFilter;
@@ -259,43 +304,32 @@ const IslamicHighlights = () => {
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              setSearchHistory(rememberSearch(search));
+            }
+          }}
           placeholder="Search Arabic or English text"
           className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 sm:max-w-md"
         />
       </label>
-      {query && !isLoading && (
-        <section
-          aria-labelledby="highlight-search-suggestions"
-          className="mb-4 max-w-2xl rounded-lg border border-gray-200 bg-white p-3"
-        >
-          <h3 id="highlight-search-suggestions" className="text-sm font-semibold text-gray-900">
-            Similar saved highlights
-          </h3>
-          <p role="status" className="mt-1 text-sm text-gray-600">
-            {filteredData.length === 0
-              ? "No matching highlights."
-              : `${filteredData.length} matching highlights`}
-          </p>
-          {filteredData.length > 0 && (
-            <ul className="mt-2 divide-y divide-gray-100">
-              {filteredData.slice(0, 5).map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewing(item)}
-                    className="block w-full rounded-md px-2 py-2 text-left text-sm text-gray-800 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {item.message.en && <span className="block line-clamp-2">{item.message.en}</span>}
-                    {item.message.ar && (
-                      <span dir="rtl" lang="ar" className="block line-clamp-2 text-right">
-                        {item.message.ar}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+      {searchSuggestions.length > 0 && (
+        <section aria-label="Recent searches" className="mb-4 max-w-md rounded-lg border border-gray-200 bg-white p-2">
+          <h3 className="px-2 text-sm font-semibold text-gray-900">Recent searches</h3>
+          <ul className="mt-1">
+            {searchSuggestions.map((term) => (
+              <li key={term}>
+                <button
+                  type="button"
+                  dir="auto"
+                  onClick={() => setSearch(term)}
+                  className="block w-full rounded-md px-2 py-2 text-start text-sm text-gray-800 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {term}
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {filteredData.length > 0 ? (
