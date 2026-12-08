@@ -1,4 +1,4 @@
-import { normalizeHighlightText } from "../normalize-highlight-text";
+import { highlightTextSimilarity, normalizeHighlightText } from "../normalize-highlight-text";
 import type { IslamicHighlightDTO } from "@/utils/helpers/models/islamic-highlights/islamic-highlight.dto";
 import React, { useEffect } from "react";
 import {
@@ -62,17 +62,11 @@ const HighlightFormFields: React.FC<HighlightFormFieldsProps> = ({
 }) => {
   const arabic = normalizeHighlightText(watch("messageAr") ?? "");
   const english = normalizeHighlightText(watch("messageEn") ?? "");
-  const similarity = (query: string, value: string) => {
-    const text = normalizeHighlightText(value);
-    if (query && text === query) return 2;
-    if (query.length < 3 || text.length < 3) return 0;
-    return Number(text.includes(query) || query.includes(text));
-  };
   const similar = highlights
     .filter((item) => item.id !== excludeId)
     .map((item) => ({
       item,
-      score: Math.max(similarity(arabic, item.message.ar), similarity(english, item.message.en)),
+      score: Math.max(highlightTextSimilarity(arabic, item.message.ar), highlightTextSimilarity(english, item.message.en)),
     }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)
@@ -300,9 +294,12 @@ const HighlightFormFields: React.FC<HighlightFormFieldsProps> = ({
         {...register("messageEn", { required: "English message is required" })}
       />
 
-      {similar.length > 0 && (
-        <section aria-label="Similar highlights" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-gray-800">
+      {(similar.length > 0 || arabic.length >= 3 || english.length >= 3) && (
+        <section aria-live="polite" aria-label="Similar highlights" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-gray-800">
           <h3 className="font-semibold">Similar highlights</h3>
+          {similar.length === 0 && (
+            <p>No similar highlights found.</p>
+          )}
           <ul className="space-y-2">
             {similar.map(({ item, score }) => (
               <li key={item.id} className="border-t border-amber-200 pt-2">
