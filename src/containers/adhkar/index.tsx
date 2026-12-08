@@ -496,20 +496,26 @@ export default function AdhkarAdmin() {
                   key={categoryToEdit.image}
                   path={categoryToEdit.image}
                 />
-                <label className="block text-sm font-medium">
-                  {categoryToEdit.image
-                    ? "Replace category image"
-                    : "Upload category image (optional)"}
-                  <input
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.webp,.gif"
-                    className="block max-w-full text-sm"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void upload(file, categoryToEdit);
-                      event.target.value = "";
-                    }}
-                  />
+                <label className="block w-fit space-y-2 text-sm font-medium">
+                  <span className="block">
+                    {categoryToEdit.image
+                      ? "Replace category image"
+                      : "Category image (optional)"}
+                  </span>
+                  <span className="inline-flex cursor-pointer rounded-lg border border-primary bg-primary px-4 py-2 font-semibold text-white hover:opacity-90 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                    Choose file
+                    <input
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp,.gif"
+                      className="sr-only"
+                      disabled={busy}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        if (file) void upload(file, categoryToEdit);
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                  </span>
                 </label>
                 {categoryToEdit.image && (
                   <Button
