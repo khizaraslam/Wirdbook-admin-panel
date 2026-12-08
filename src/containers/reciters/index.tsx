@@ -7,14 +7,14 @@ import BooksTable from "@/containers/books/components/BooksTable";
 import type { BookDTO } from "@/utils/helpers/models/books/book.dto";
 import { getRequest, postRequest, putRequest } from "@/utils/helpers/common/http-methods";
 
-type ReciterType = "simple" | "verse_wise";
+type ReciterType = "word_by_word" | "verse_wise";
 type ReciterFiles = Record<ReciterType, BookDTO[]>;
 const endpoint = "/api/admin/reciters";
-const labels = { simple: "Simple", verse_wise: "Verse-wise (Ayah)" } as const;
+const labels = { word_by_word: "Word-by-word", verse_wise: "Verse-wise (Ayah)" } as const;
 
 export default function Reciters() {
-  const [type, setType] = useState<ReciterType>("simple");
-  const [files, setFiles] = useState<ReciterFiles>({ simple: [], verse_wise: [] });
+  const [type, setType] = useState<ReciterType>("word_by_word");
+  const [files, setFiles] = useState<ReciterFiles>({ word_by_word: [], verse_wise: [] });
   const [editor, setEditor] = useState<{ filename?: string; type: ReciterType }>();
   const [file, setFile] = useState<File>();
   const [loading, setLoading] = useState(true);
